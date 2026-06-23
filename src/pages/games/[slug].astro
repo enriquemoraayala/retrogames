@@ -1,0 +1,128 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getGameBySlug } from '../../lib/db';
+
+export const prerender = false;
+
+const { slug } = Astro.params;
+
+if (!slug) {
+  return new Response('Not Found', { status: 404 });
+}
+
+const db = Astro.locals.runtime?.env?.DB;
+if (!db) {
+  return new Response('Database binding not available', { status: 500 });
+}
+
+// getGameBySlug returns PublicGame — rom_path is already stripped at the
+// data-access layer and is intentionally not available here.
+const game = await getGameBySlug(db, slug);
+
+if (!game) {
+  Astro.response.status = 404;
+  return Astro.redirect('/404');
+}
+
+const cover = game.cover_url ?? 'https://placehold.co/300x400?text=No+Cover';
+---
+
+<Layout title={`${game.title} — Retrogames`}>
+  <p class="back"><a href="/games">← Back to catalog</a></p>
+
+  <article class="detail">
+    <img class="cover" src={cover} alt={`${game.title} cover`} />
+    <div class="info">
+      <h1>{game.title}</h1>
+      <dl class="meta">
+        <div>
+          <dt>System</dt>
+          <dd>{game.system}</dd>
+        </div>
+        <div>
+          <dt>Release Year</dt>
+          <dd>{game.release_year}</dd>
+        </div>
+        <div>
+          <dt>Genre</dt>
+          <dd>{game.genre}</dd>
+        </div>
+        {game.developer && (
+          <div>
+            <dt>Developer</dt>
+            <dd>{game.developer}</dd>
+          </div>
+        )}
+        {game.emulator && (
+          <div>
+            <dt>Run with</dt>
+            <dd>{game.emulator}</dd>
+          </div>
+        )}
+        {game.host_machine && (
+          <div>
+            <dt>Played on</dt>
+            <dd>{game.host_machine}</dd>
+          </div>
+        )}
+      </dl>
+      {game.description && <p class="description">{game.description}</p>}
+    </div>
+  </article>
+</Layout>
+
+<style>
+  .back {
+    margin: 0 0 1.5rem;
+  }
+  .back a {
+    color: #9aa;
+    text-decoration: none;
+  }
+  .back a:hover {
+    color: #6cf;
+  }
+  .detail {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 2rem;
+    align-items: start;
+  }
+  @media (max-width: 600px) {
+    .detail {
+      grid-template-columns: 1fr;
+    }
+  }
+  .cover {
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #2a2a2a;
+    background: #222;
+  }
+  .info h1 {
+    margin: 0 0 1rem;
+  }
+  .meta {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.5rem 1rem;
+    margin: 0 0 1.5rem;
+  }
+  .meta > div {
+    display: contents;
+  }
+  .meta dt {
+    color: #9aa;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .meta dd {
+    margin: 0;
+  }
+  .description {
+    color: #cdd;
+    line-height: 1.65;
+    margin: 0;
+  }
+</style>

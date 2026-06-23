@@ -1,0 +1,9 @@
+---
+// Legacy route: /catalog → /games (HTTP 301). Preserves the querystring so
+// `/catalog?page=3` lands on `/games?page=3`. Drop in a future change once
+// enough time has passed without inbound /catalog traffic.
+export const prerender = false;
+
+const target = '/games' + Astro.url.search;
+return Astro.redirect(target, 301);
+---

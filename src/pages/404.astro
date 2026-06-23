@@ -1,0 +1,25 @@
+---
+import Layout from '../layouts/Layout.astro';
+export const prerender = false;
+Astro.response.status = 404;
+---
+
+<Layout title="Not Found — Retrogames">
+  <div class="not-found">
+    <h1>404</h1>
+    <p>That game doesn't exist in our catalog.</p>
+    <p><a href="/catalog">← Back to catalog</a></p>
+  </div>
+</Layout>
+
+<style>
+  .not-found {
+    text-align: center;
+    padding: 4rem 1rem;
+  }
+  .not-found h1 {
+    font-size: 4rem;
+    margin: 0 0 0.5rem;
+    color: #6cf;
+  }
+</style>

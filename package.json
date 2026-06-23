@@ -1,0 +1,26 @@
+{
+  "name": "retrogames",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "astro:dev": "astro dev",
+    "build": "astro build && npm run postbuild",
+    "postbuild": "node -e \"require('fs').writeFileSync('dist/.assetsignore', '_worker.js\\n_routes.json\\n')\"",
+    "preview": "wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "astro": "astro",
+    "db:migrate:local": "wrangler d1 execute retrogames-db --local --file db/migrations/001_init.sql && wrangler d1 execute retrogames-db --local --file db/migrations/002_metadata.sql && wrangler d1 execute retrogames-db --local --file db/migrations/003_host_machine.sql && wrangler d1 execute retrogames-db --local --file db/migrations/004_emulator_index.sql",
+    "db:seed:local": "wrangler d1 execute retrogames-db --local --file db/seed.sql",
+    "db:migrate:remote": "wrangler d1 execute retrogames-db --remote --file db/migrations/001_init.sql && wrangler d1 execute retrogames-db --remote --file db/migrations/002_metadata.sql && wrangler d1 execute retrogames-db --remote --file db/migrations/003_host_machine.sql && wrangler d1 execute retrogames-db --remote --file db/migrations/004_emulator_index.sql",
+    "db:seed:remote": "wrangler d1 execute retrogames-db --remote --file db/seed.sql"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^12.5.0",
+    "astro": "^5.7.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.13.0"
+  }
+}

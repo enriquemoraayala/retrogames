@@ -1,0 +1,88 @@
+---
+interface Props {
+  title?: string;
+  /**
+   * When true, omits the site header (brand + nav). Used by the public landing
+   * page so the only navigational element is the "Entrar" CTA — see the
+   * private-access capability.
+   */
+  bare?: boolean;
+}
+
+const { title = 'Retrogames', bare = false } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title}</title>
+  </head>
+  <body>
+    {!bare && (
+      <header class="site-header">
+        <a href="/" class="brand">🕹️ Retrogames</a>
+        <nav>
+          <a href="/search">Search</a>
+          <a href="/games">Catalog</a>
+        </nav>
+      </header>
+    )}
+    <main class:list={[bare && 'main-bare']}>
+      <slot />
+    </main>
+    <style is:global>
+      :root {
+        color-scheme: dark;
+        --bg: #0a0a0a;
+        --fg: #e6e6e6;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        line-height: 1.5;
+      }
+      .site-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1rem 2rem;
+        border-bottom: 1px solid #1a1a1a;
+      }
+      .site-header .brand {
+        font-weight: bold;
+        font-size: 1.1rem;
+        color: inherit;
+        text-decoration: none;
+      }
+      .site-header nav a {
+        color: #6cf;
+        text-decoration: none;
+        margin-left: 1rem;
+      }
+      main {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 2rem;
+      }
+      main.main-bare {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+      }
+      a {
+        color: #6cf;
+      }
+    </style>
+  </body>
+</html>

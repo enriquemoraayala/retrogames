@@ -1,0 +1,91 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+// Static "splash" landing — the ONLY publicly reachable page (see the
+// `private-access` capability). Everything beyond the Entrar CTA lives behind
+// Cloudflare Access; the click on the CTA is what triggers Access's login
+// flow because /games is protected.
+export const prerender = true;
+---
+
+<Layout title="Retrogames" bare>
+  <section class="hero">
+    <img class="hero-img" src="/hero-megadrive.svg" alt="Retro console hero" />
+    <div class="hero-overlay">
+      <h1>🕹️ Retrogames</h1>
+      <p class="tagline">
+        A personal catalog of classic video games.
+      </p>
+
+      <p class="actions">
+        <a class="cta" href="/games" rel="nofollow">Entrar</a>
+      </p>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: #05050a;
+  }
+  .hero-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.55;
+    z-index: 0;
+  }
+  .hero-overlay {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 3rem 1.5rem;
+    max-width: 640px;
+    background: radial-gradient(circle at center, rgba(10, 10, 14, 0.82), rgba(10, 10, 14, 0.45) 70%, transparent);
+  }
+  .hero-overlay h1 {
+    font-size: clamp(2.75rem, 7vw, 4.5rem);
+    margin: 0 0 1rem;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  }
+  .tagline {
+    color: #d6dcef;
+    font-size: 1.125rem;
+    margin: 0 auto 2.5rem;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  }
+  .actions {
+    margin: 0;
+  }
+  .cta {
+    display: inline-block;
+    padding: 0.95rem 3rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #0a0a0a;
+    background: #6cf;
+    border: none;
+    border-radius: 8px;
+    text-decoration: none;
+    box-shadow:
+      0 4px 16px rgba(108, 204, 255, 0.35),
+      0 0 0 1px rgba(108, 204, 255, 0.45);
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .cta:hover {
+    background: #9df;
+    transform: translateY(-1px);
+  }
+  .cta:active {
+    transform: translateY(0);
+  }
+</style>

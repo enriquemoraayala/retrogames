@@ -1,0 +1,387 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import GameCard from '../../components/GameCard.astro';
+import {
+  coerceCatalogDir,
+  coerceCatalogSort,
+  coerceCatalogView,
+  getCatalogFacets,
+  getCatalogGames,
+} from '../../lib/db';
+import {
+  buildCatalogUrl,
+  nextSortLink,
+  paginateLink,
+  toggleViewLink,
+  type CatalogUrlState,
+} from '../../lib/catalog-url';
+import {
+  DEFAULT_PAGE_SIZE,
+  type CatalogFacets,
+  type CatalogSortField,
+  type PaginatedGames,
+} from '../../lib/types';
+
+// SSR — all catalog state lives in the querystring; re-evaluated each request.
+export const prerender = false;
+
+const sp = Astro.url.searchParams;
+
+// --- forgiving querystring parsing ------------------------------------------
+const pageParam = sp.get('page');
+const page = pageParam && /^\d+$/.test(pageParam) ? Number.parseInt(pageParam, 10) : 1;
+
+const yearParam = sp.get('year');
+const year =
+  yearParam && /^\d+$/.test(yearParam) ? Number.parseInt(yearParam, 10) : undefined;
+
+const systemParam = sp.get('system')?.trim() || undefined;
+const genreParam = sp.get('genre')?.trim() || undefined;
+
+const view = coerceCatalogView(sp.get('view'));
+// sort accepts the canonical names AND a friendly `year` alias for `release_year`
+const rawSort = sp.get('sort') === 'year' ? 'release_year' : sp.get('sort');
+const sort: CatalogSortField | undefined = coerceCatalogSort(rawSort);
+const dir = coerceCatalogDir(sp.get('dir'));
+
+// Canonical state used to build every outgoing link on this page.
+const state: CatalogUrlState = {
+  system: systemParam,
+  genre: genreParam,
+  year,
+  view,
+  sort,
+  dir,
+  page,
+};
+
+// --- fetch in parallel ------------------------------------------------------
+const db = Astro.locals.runtime?.env?.DB;
+let games: PaginatedGames = { results: [], total: 0, page, limit: DEFAULT_PAGE_SIZE };
+let facets: CatalogFacets = { systems: [], genres: [], years: [] };
+
+if (db) {
+  [games, facets] = await Promise.all([
+    getCatalogGames(db, {
+      filters: { system: systemParam, genre: genreParam, year },
+      view,
+      sort,
+      dir,
+      page,
+      limit: DEFAULT_PAGE_SIZE,
+    }),
+    getCatalogFacets(db),
+  ]);
+}
+
+const totalPages = Math.max(1, Math.ceil(games.total / games.limit));
+const hasPrev = games.page > 1;
+const hasNext = games.page < totalPages;
+
+// Pagination URLs (include filters/view/sort).
+const prevHref = paginateLink(state, games.page - 1);
+const nextHref = paginateLink(state, games.page + 1);
+
+// View-toggle URLs (drop sort/dir).
+const gridHref = toggleViewLink(state, 'grid');
+const listHref = toggleViewLink(state, 'list');
+
+// "Apply" filter form posts as GET to /games and carries view/sort/dir as hidden inputs.
+// On submit, page is reset to 1 (we don't include page in the form).
+
+// List view: column descriptors. Order here = column order in the table.
+const LIST_COLUMNS: { field: CatalogSortField; label: string }[] = [
+  { field: 'title', label: 'Title' },
+  { field: 'system', label: 'System' },
+  { field: 'genre', label: 'Genre' },
+  { field: 'release_year', label: 'Year' },
+  { field: 'developer', label: 'Developer' },
+  { field: 'emulator', label: 'Emulator' },
+  { field: 'host_machine', label: 'Played on' },
+];
+
+const activeSort: CatalogSortField = sort ?? 'title';
+const activeDir = dir;
+
+function ariaSort(field: CatalogSortField): 'ascending' | 'descending' | 'none' {
+  if (field !== activeSort) return 'none';
+  return activeDir === 'desc' ? 'descending' : 'ascending';
+}
+function sortIndicator(field: CatalogSortField): string {
+  if (field !== activeSort) return '';
+  return activeDir === 'desc' ? ' ▼' : ' ▲';
+}
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+---
+
+<Layout title="Catalog — Retrogames">
+  <h1>Retro Games Catalog</h1>
+
+  <nav class="view-toggle" aria-label="View mode">
+    <a href={gridHref} aria-current={view === 'grid' ? 'page' : undefined} class={view === 'grid' ? 'active' : ''}>Grid</a>
+    <a href={listHref} aria-current={view === 'list' ? 'page' : undefined} class={view === 'list' ? 'active' : ''}>List</a>
+  </nav>
+
+  <form class="filters" method="get" action="/games">
+    <label>
+      System
+      <select name="system">
+        <option value="">Todos</option>
+        {facets.systems.map((s) => (
+          <option value={s} selected={s === systemParam}>{s}</option>
+        ))}
+      </select>
+    </label>
+
+    <label>
+      Genre
+      <select name="genre">
+        <option value="">Todos</option>
+        {facets.genres.map((g) => (
+          <option value={g} selected={g === genreParam}>{g}</option>
+        ))}
+      </select>
+    </label>
+
+    <label>
+      Year
+      <select name="year">
+        <option value="">Todos</option>
+        {facets.years.map((y) => (
+          <option value={y} selected={y === year}>{y}</option>
+        ))}
+      </select>
+    </label>
+
+    {view === 'list' && <input type="hidden" name="view" value="list" />}
+    {view === 'list' && sort && <input type="hidden" name="sort" value={sort} />}
+    {view === 'list' && dir === 'desc' && <input type="hidden" name="dir" value="desc" />}
+
+    <button type="submit">Apply</button>
+    {(systemParam || genreParam || year !== undefined) && (
+      <a class="clear" href={buildCatalogUrl({ view, sort, dir, page: 1 })}>Clear filters</a>
+    )}
+  </form>
+
+  <p class="count">
+    {games.total > 0
+      ? `Showing ${games.results.length} of ${games.total} games · page ${games.page} of ${totalPages}`
+      : 'No games match the current filters.'}
+  </p>
+
+  {games.results.length === 0 ? (
+    <p class="empty">No games found.</p>
+  ) : view === 'grid' ? (
+    <div class="grid">
+      {games.results.map((game) => <GameCard game={game} />)}
+    </div>
+  ) : (
+    <div class="table-wrap">
+      <table class="list">
+        <thead>
+          <tr>
+            {LIST_COLUMNS.map(({ field, label }) => (
+              <th scope="col" aria-sort={ariaSort(field)}>
+                <a href={nextSortLink(state, field)}>{label}{sortIndicator(field)}</a>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {games.results.map((game) => (
+            <tr>
+              <td class="title-cell"><a href={`/games/${game.slug}`}>{game.title}</a></td>
+              <td>{game.system}</td>
+              <td>{game.genre}</td>
+              <td>{game.release_year}</td>
+              <td>{game.developer ?? '—'}</td>
+              <td>{game.emulator ?? '—'}</td>
+              <td>{game.host_machine ?? '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+
+  {games.results.length > 0 && (
+    <nav class="pagination" aria-label="Pagination">
+      {hasPrev ? (
+        <a href={prevHref}>← Previous</a>
+      ) : (
+        <span class="disabled">← Previous</span>
+      )}
+      <span class="page-indicator">Page {games.page} / {totalPages}</span>
+      {hasNext ? (
+        <a href={nextHref}>Next →</a>
+      ) : (
+        <span class="disabled">Next →</span>
+      )}
+    </nav>
+  )}
+</Layout>
+
+<style>
+  h1 {
+    margin: 0 0 1rem;
+  }
+  .view-toggle {
+    display: inline-flex;
+    gap: 0.25rem;
+    margin: 0 0 1rem;
+    padding: 0.25rem;
+    background: #181818;
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+  }
+  .view-toggle a {
+    color: #9aa;
+    text-decoration: none;
+    padding: 0.4rem 0.9rem;
+    border-radius: 6px;
+    font-size: 0.875rem;
+  }
+  .view-toggle a:hover {
+    color: #ddd;
+  }
+  .view-toggle a.active {
+    background: #2a2a2a;
+    color: #6cf;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-end;
+    margin: 0 0 1rem;
+    padding: 1rem;
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+    background: #111;
+  }
+  .filters label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.8125rem;
+    color: #9aa;
+  }
+  .filters select {
+    min-width: 160px;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #2a2a2a;
+    background: #181818;
+    color: #ddd;
+    border-radius: 6px;
+    font-size: 0.9rem;
+  }
+  .filters button {
+    padding: 0.5rem 1rem;
+    border: 1px solid #4a90e2;
+    background: #1f3a5a;
+    color: #fff;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .filters button:hover {
+    background: #2a4a6a;
+  }
+  .filters .clear {
+    color: #9aa;
+    text-decoration: none;
+    font-size: 0.8125rem;
+    padding: 0.5rem 0.75rem;
+  }
+  .filters .clear:hover {
+    color: #6cf;
+  }
+  .count {
+    color: #9aa;
+    margin: 0 0 1.5rem;
+  }
+  .empty {
+    color: #9aa;
+    padding: 2rem;
+    text-align: center;
+    border: 1px dashed #333;
+    border-radius: 8px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+  }
+  table.list {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  table.list th, table.list td {
+    padding: 0.6rem 0.8rem;
+    text-align: left;
+    border-bottom: 1px solid #222;
+    white-space: nowrap;
+  }
+  table.list th {
+    background: #181818;
+    color: #9aa;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.75rem;
+  }
+  table.list th a {
+    color: inherit;
+    text-decoration: none;
+    display: block;
+  }
+  table.list th a:hover {
+    color: #6cf;
+  }
+  table.list th[aria-sort="ascending"] a,
+  table.list th[aria-sort="descending"] a {
+    color: #6cf;
+  }
+  table.list tbody tr:hover {
+    background: #161616;
+  }
+  table.list td.title-cell a {
+    color: #ddd;
+    text-decoration: none;
+    font-weight: 500;
+  }
+  table.list td.title-cell a:hover {
+    color: #6cf;
+  }
+  .pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1rem;
+    margin: 2rem 0;
+  }
+  .pagination a {
+    color: #6cf;
+    text-decoration: none;
+    padding: 0.5rem 1rem;
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+  }
+  .pagination a:hover {
+    border-color: #6cf;
+  }
+  .pagination .disabled {
+    color: #444;
+    padding: 0.5rem 1rem;
+  }
+  .page-indicator {
+    color: #9aa;
+  }
+</style>

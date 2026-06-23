@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+
+# Astro build output
+dist/
+.astro/
+
+# Wrangler / Cloudflare local state
+.wrangler/
+.dev.vars
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+*.log
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Secrets, credentials, keys, certificates — never commit these.
+# (Cloudflare secrets must be set via `wrangler secret put`, NOT in files.)
+secrets
+secrets.*
+secrets/
+credentials
+credentials.*
+credentials/
+auth.json
+client_secret*.json
+service-account*.json
+.netrc
+.npmrc
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+id_ecdsa
+id_ecdsa.*
+known_hosts
+
+# Local DB dumps / backups (the .wrangler/ local D1 is already ignored above,
+# but stand-alone *.sqlite / *.db files in the repo root would not be).
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.db
+*.db-journal
+*.bak
+*.backup
+*.dump
